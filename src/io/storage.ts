@@ -1,4 +1,5 @@
 import type { TileId, TileRect } from '../core';
+import type { VideoJob, VideoResult } from './videoJob';
 
 /**
  * 保存先の抽象化。ブラウザ版は localStorage、Electron 化したらファイル保存の実装に差し替える。
@@ -48,6 +49,25 @@ export interface NativeBridge {
   tilesPrefetch?(list: TileId[]): Promise<{ saved: number; failed: number }>;
   /** 新しい版の確認(案件 52): GitHub のタグの名前の一覧を取る。取れなければ ok: false。古い窓口には無い */
   checkUpdate?(): Promise<{ ok: boolean; tags?: string[] }>;
+  /**
+   * 動画の書き出し(案件 34。古い窓口には無い)。比較画面の窓から: 保存先を選んでもらい、書き出し用の窓で書き出す。
+   * 書き出し終わる・取り消す・失敗すると返る
+   */
+  exportVideo?(job: VideoJob): Promise<VideoResult>;
+  /** 書き出しを取り消す */
+  exportCancel?(): void;
+  /** 書き出しの進み具合(コマ数)を受け取る。戻り値で受け取りをやめる */
+  onExportProgress?(cb: (done: number, total: number) => void): () => void;
+  /** 書き出し用の窓から: 依頼を受け取る(書き出し用の窓でなければ null) */
+  exportJob?(): Promise<VideoJob | null>;
+  /** 書き出し用の窓から: 画面の拡大率(書き出しの大きさに、画面の地図と同じ範囲を収めるため) */
+  exportSetZoom?(factor: number): void;
+  /** 書き出し用の窓から: 窓の中身を撮る(BGRA。色はアルファを掛けた値) */
+  exportCapture?(): Promise<{ width: number; height: number; data: Uint8Array } | null>;
+  /** 書き出し用の窓から: 進み具合を知らせる。取り消されていれば true */
+  exportProgress?(done: number, total: number): Promise<boolean>;
+  /** 書き出し用の窓から: 出来上がった 2 本(表示素材・グレースケール)を渡して、保存してもらう。または失敗・取り消しを知らせる */
+  exportFinish?(r: { ok: true; color: Uint8Array; alpha: Uint8Array } | { ok: false; canceled?: boolean; error?: string }): Promise<void>;
 }
 declare global { interface Window { rllNative?: NativeBridge } }
 
@@ -80,6 +100,18 @@ export class NativeStore implements KeyValueStore {
 /** 実行環境に合った保存先を返す(Electron ならファイル、ブラウザなら localStorage) */
 export function createStore(w: { rllNative?: NativeBridge } = window): KeyValueStore {
   return w.rllNative ? new NativeStore(w.rllNative) : new LocalStorageStore();
+}
+
+/**
+ * 書き出し用の窓(案件 34)の保存先: 読むのは元の保存先(比較画面の窓と同じ設定)、書くのはメモリだけ。
+ * 書き出しのために比較画面を作り直しても、利用者の設定を書き換えないため
+ */
+export class ReadThroughStore implements KeyValueStore {
+  private m = new Map<string, string>();
+  constructor(private base: KeyValueStore) {}
+  get(key: string) { return this.m.has(key) ? this.m.get(key)! : this.base.get(key); }
+  set(key: string, value: string) { this.m.set(key, value); }
+  clear() { this.m.clear(); }
 }
 
 export class MemoryStore implements KeyValueStore {

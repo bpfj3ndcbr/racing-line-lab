@@ -16,6 +16,8 @@ import { SHOWN_MARK } from './marks';
 import { nearAnyRect } from './mapPointer';
 import { installLongPressScroll } from './longPressScroll';
 import { installScrollGrip } from './scrollGrip';
+import type { ExportViewState } from '../io/videoJob';
+import { videoBaseName } from '../core/videoExport';
 
 /**
  * series: ラップの時系列(距離は速度の積み上げ)。
@@ -30,9 +32,22 @@ export interface CompareDeps {
   onBack: () => void;
   /** スマホの横向きのときに、上部バーに出す「表示中」と比較セットの選択の置き場(案件 46。出すかどうかは CSS で決める) */
   topSlot?: HTMLElement;
+  /** 「動画出力」を押したとき(案件 34。デスクトップ版だけ。無ければボタンを出さない)。表示の状態と、初期のファイル名を渡す */
+  exportVideo?: (view: ExportViewState, fileName: string) => void;
 }
 export interface CompareView {
   show(): void; hide(): void; readonly engine: PlaybackEngine;
+  /** 動画の書き出し(案件 34): 今の表示の状態(割り当てが無ければ null) */
+  exportState(): ExportViewState | null;
+  /** 動画の書き出し(案件 34。書き出し用の窓で使う): 表示の状態を、渡されたものに合わせる */
+  applyExportState(st: ExportViewState): void;
+  /**
+   * 動画の書き出し(案件 34。書き出し用の窓で使う): 再生を dt 秒進める。セクター通過の点滅・「自動」の合わせも、
+   * 再生と同じに行う。最後まで来ていたら false
+   */
+  exportStep(dt: number): boolean;
+  /** 「動画出力」のボタンを押せなくする(書き出し中) */
+  setExportBusy(busy: boolean): void;
   /** 設定タブで初期値が変わったとき、その項目を比較画面にも反映する(「記憶する」項目は何もしない) */
   applyPref(key: PrefKey | 'yRange' | 'startPos' | 'autoLoad' | 'smooth' | 'longPress'): void;
 }
@@ -112,6 +127,7 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
               </div>
             </div>
             <div class="map-ov map-secs" id="cmp-map-secs" aria-label="セクター(地図の上)"></div>
+            <div class="map-hud" id="cmp-hud" aria-hidden="true"></div>
             <div class="map-legend" id="cmp-legend" hidden>
               <span id="cmp-leg-lo"></span><i class="legend-bar" id="cmp-leg-bar" aria-hidden="true"></i><span id="cmp-leg-hi"></span>
             </div>
@@ -126,6 +142,8 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
             <div class="scroll-grip" id="cmp-grip" role="presentation" aria-label="画面のスクロール(押さえたまま上下に動かす)" title="押さえたまま上下に動かすと、画面がスクロールします"><i class="up"></i><i class="dn"></i></div>
             <span class="num cmp-time" id="cmp-time">0:00.0 / 0:00.0</span>
             <input id="cmp-seek" class="cmp-seek" type="range" min="0" max="0" step="0.1" value="0" aria-label="再生位置(秒)">
+            <button type="button" class="btn cmp-export" id="cmp-export" data-act="export-video" hidden
+              title="地図の上の表示(走行ライン・ラベル・セクター)を、動画編集で重ねる素材(mp4 の 2 本)として書き出します">動画出力</button>
           </div>
         </div>
         <div class="splitter v" id="cmp-sp-v" role="separator" aria-orientation="vertical" tabindex="0"
@@ -498,6 +516,7 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
     engine.setDuration(totalDuration());
     engine.seek(0);
     $<HTMLInputElement>('cmp-seek').max = String(engine.duration);
+    syncExportBtn();
     pbSig = pbSigOf();
     renderCards();
     renderSectors();
@@ -1349,12 +1368,30 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
     let gapChanged = false;
     root.querySelectorAll<HTMLElement>('.c3-gap').forEach((e) => { if (e.hidden !== (xKind === 'dist')) { e.hidden = xKind === 'dist'; gapChanged = true; } });
     if (gapChanged) applyLayout();                        // 横軸を切り替えると、カードの文字の長さが変わる(案件 89)
+    if (hudOn) paintHud(onMap.map(({ c, s }) => ({ slot: c.slot, text: speedGap(c.slot, s.speed) })));
     // 地図の車(引き出し線の先に「速度kph/タイム差」。基準の車は速度だけ)
     map?.setCars(onMap.map(({ c, s }) => ({
       slot: c.slot, lat: s.lat, lon: s.lon, heading: s.heading,
-      label: labelMode === 'speed' ? `${Math.round(s.speed)}kph${gapText.has(c.slot) && xKind !== 'dist' ? `/${gapText.get(c.slot)}` : ''}`
-        : labelMode === 'name' ? session.cardName(c.slot) : undefined,
+      label: labelMode === 'speed' ? speedGap(c.slot, s.speed) : labelMode === 'name' ? session.cardName(c.slot) : undefined,
     })));
+    function speedGap(slot: Slot, speed: number) {
+      return `${Math.round(speed)}kph${gapText.has(slot) && xKind !== 'dist' ? `/${gapText.get(slot)}` : ''}`;
+    }
+  }
+
+  /**
+   * 動画の書き出し(案件 34): 地図の左上に、車ごとの今の速度とタイム差(出せるときだけ)を、車の色の文字で出す。
+   * 書き出し用の窓でだけ使う(画面には出さない。CSS も書き出しのときだけ見せる)。値が変わったときだけ DOM に書く
+   */
+  let hudOn = false;
+  function paintHud(rows: { slot: Slot; text: string }[]) {
+    const box = $('cmp-hud');
+    const key = rows.map((r) => r.slot).join('');
+    if (box.dataset.slots !== key) {
+      box.dataset.slots = key;
+      box.innerHTML = rows.map((r) => `<div class="hud-row hud-${r.slot.toLowerCase()}"></div>`).join('');
+    }
+    rows.forEach((r, i) => setText(box.children[i] as HTMLElement, r.text));
   }
 
   type Sample = { c: Car; s: { lat: number; lon: number; dist: number }; a?: { ser: Parameters<typeof sampleSeriesSmooth>[0]; t: number } };
@@ -1485,6 +1522,14 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
         break;
       case 'follow': setFollow(d.follow as Follow); setSub(null); break;
       case 'back': deps.onBack(); break;
+      case 'export-video': {
+        const st = exportState();
+        if (!st || !deps.exportVideo) break;
+        engine.pause();
+        const r = ref();
+        deps.exportVideo(st, videoBaseName(r.log.log.fileName, r.lap.number));
+        break;
+      }
     }
   });
   $('cmp-seek').addEventListener('input', (e) => engine.seek(Number((e.target as HTMLInputElement).value)));
@@ -1567,6 +1612,59 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
   renderLegend();
   syncModeUi();
 
+  // ---------- 動画の書き出し(案件 34) ----------
+  let exportBusy = false;
+  const exportBtn = $<HTMLButtonElement>('cmp-export');
+  exportBtn.hidden = !deps.exportVideo;
+  function syncExportBtn() { exportBtn.disabled = exportBusy || !cars.length; }
+
+  function exportState(): ExportViewState | null {
+    if (!cars.length || !map) return null;
+    const el = $('cmp-map');
+    return {
+      mapMode, labels: labelMode, follow, xKind, sync: syncMode,
+      hidden: [...hidden],
+      off: [...off],
+      anchor: anchor ? { k: anchor.k, t: [...anchor.t], d: [...anchor.d] } : null,
+      activeSector,
+      autoSync,
+      panOffset: panOffset ? { ...panOffset } : null,
+      view: map.getView(),
+      mapW: el.clientWidth, mapH: el.clientHeight,
+    };
+  }
+
+  function applyExportState(st: ExportViewState) {
+    setXKind(st.xKind);                       // 横軸を変えると、セクターで揃えた状態が解除されるので、先に変える
+    syncMode = st.sync; syncModeUi();
+    mapMode = st.mapMode; setChecked('[data-act="mapmode"]', (b) => b.dataset.mode === mapMode); renderLegend();
+    labelMode = st.labels; syncLabelBtn();
+    hidden.clear(); st.hidden.forEach((s) => { if (cars.some((c) => c.slot === s)) hidden.add(s); });
+    follow = cars.some((c) => c.slot === st.follow) || st.follow === 'fixed' || st.follow === 'leader' ? st.follow : 'fixed';
+    followSlot = null; ease = null;
+    setAutoSync(st.autoSync);
+    off = new Map(st.off);
+    anchor = st.anchor ? { k: st.anchor.k, t: new Map(st.anchor.t), d: new Map(st.anchor.d) } : null;
+    activeSector = st.activeSector;
+    engine.setDuration(totalDuration());
+    pushMap();
+    if (map) { applyingView = true; try { map.setView(st.view.lat, st.view.lon, st.view.zoom); } finally { applyingView = false; } }
+    panOffset = st.panOffset ? { ...st.panOffset } : null;
+    engine.setRate(1);                        // 書き出しは実際の速さ(再生速度の設定に関わらない)
+    hudOn = true;                             // 左上の速度・タイム差
+    engine.seek(0);
+    renderSyncStatus();
+    updateFrame();
+  }
+
+  function exportStep(dt: number): boolean {
+    if (engine.t >= engine.duration - 1e-9) return false;
+    const tau0 = engine.t;
+    engine.seek(Math.min(tau0 + dt * engine.rate, engine.duration));
+    sectorPass(tau0, engine.t);               // 再生のループ(loop)と同じ: 通過の点滅と、「自動」なら合わせ直し
+    return true;
+  }
+
   function applyPref(key: PrefKey | 'yRange' | 'startPos' | 'autoLoad' | 'smooth' | 'longPress') {
     if (key === 'yRange') { graph.setYRange(prefs.yMin, prefs.yMax); return; }
     if (key === 'startPos') { if (visible && cars.length) applyInitialView(); return; }
@@ -1589,6 +1687,10 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
   return {
     engine,
     applyPref,
+    exportState,
+    applyExportState,
+    exportStep,
+    setExportBusy(busy: boolean) { exportBusy = busy; syncExportBtn(); },
     show() {
       visible = true;
       document.addEventListener('keydown', onKey);

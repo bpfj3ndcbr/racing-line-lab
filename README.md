@@ -526,6 +526,7 @@ Web 版は、スマホなどにアプリとしてインストールできます�
 
 * Leaflet: © Volodymyr Agafonkin, BSD-2-Clause License
 * Electron: © Electron contributors, MIT License
+* mp4-muxer: © 2023 Vanilagy, MIT License(デスクトップ版の動画の書き出しに使用)
 * Vite: © Evan You & Vite Contributors, MIT License(ビルドに使用)
 
 各ライブラリのライセンス詳細および著作権表記については、[THIRD-PARTY-NOTICES.txt](https://github.com/bpfj3ndcbr/racing-line-lab/blob/main/THIRD-PARTY-NOTICES.txt) をご参照ください。

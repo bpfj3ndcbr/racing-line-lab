@@ -14,6 +14,7 @@ import { mountHelpView } from './helpView';
 import { createFooter } from './footer';
 import { applyAnalytics } from '../io/analytics';
 import { openResumeStore, type ResumeStore } from '../io/resume';
+import { startVideoExport } from './videoExport';
 import { openNativeTileStore, openTileStore, type TileStore } from '../io/tileStore';
 import { applyAreas } from '../io/mapSave';
 import { isSharedLaunch, takeSharedFiles } from '../io/share';
@@ -93,6 +94,10 @@ export function mountApp(root: HTMLElement, session: Session, theme: ThemeContro
     if (v === 'compare') {
       compare ??= mountCompareView(compareEl, session, {
         mapFactory, theme, onBack: () => navigate('import'), topSlot: root.querySelector<HTMLElement>('#top-set')!,
+        // 動画の書き出し(案件 34): デスクトップ版だけ
+        exportVideo: window.rllNative?.exportVideo
+          ? (st, name) => { void startVideoExport(window.rllNative!, session, st, name, (b) => compare?.setExportBusy(b)); }
+          : undefined,
       });
       compare.show();
       if (from !== 'compare') scrollToTabs();     // スマホの縦画面: タブを最上部に(案件 79)
