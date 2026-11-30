@@ -112,7 +112,10 @@ describe('比較画面の「動画出力」(案件 34)', () => {
     expect(btn().disabled).toBe(true);
   });
 
-  it('押すと、再生を止めて、今の表示の状態と初期のファイル名を渡す', () => {
+  const flush = () => new Promise<void>((r) => setTimeout(r, 0));
+  const dlgBtn = (kind: 'ok' | 'cancel') => document.querySelector<HTMLButtonElement>(`.modal [data-dialog="${kind}"]`)!;
+
+  it('押すと、再生を止めて「動画に入れるもの」を聞き、決めたら、今の表示の状態と選んだ内容と初期のファイル名を渡す', async () => {
     const got = vi.fn();
     const v = mount(got);
     click('[data-act="carlabel"][data-label="speed"]');
@@ -121,11 +124,52 @@ describe('比較画面の「動画出力」(案件 34)', () => {
     v.engine.play();
     btn().click();
     expect(v.engine.playing).toBe(false);
+    expect(got).not.toHaveBeenCalled();                                  // 窓で決めるまで渡さない
+    dlgBtn('ok').click();
+    await flush();
     expect(got).toHaveBeenCalledTimes(1);
     const [st, name] = got.mock.calls[0] as [ExportViewState, string];
     expect(name).toBe('u_lap1');
     expect(st).toMatchObject({ mapMode: 'speed', labels: 'speed', follow: 'A', hidden: [], off: [], anchor: null, panOffset: null, autoSync: false });
+    expect(st.show).toEqual({ track: true, label: true, secBox: true, hud: false, lines: true, graph: true });   // ラベルが「速度・差」なら、左上は初めは外す
+    expect(st.graphZoom).toBe(1);
     expect(st.view).toEqual(fake.getView());
+  });
+
+  it('「動画に入れるもの」の窓: チェックを外した内容を渡す。取り消すと渡さない。ラベルが「カード名」なら左上は初めから入る', async () => {
+    const got = vi.fn();
+    mount(got);
+    click('[data-act="carlabel"][data-label="name"]');
+    btn().click();
+    expect(document.querySelectorAll<HTMLInputElement>('.video-opts input').length).toBe(6);
+    expect(document.querySelector<HTMLInputElement>('.video-opts input[data-key="hud"]')!.checked).toBe(true);
+    const off = document.querySelector<HTMLInputElement>('.video-opts input[data-key="track"]')!;
+    off.checked = false; off.dispatchEvent(new Event('change'));
+    dlgBtn('ok').click();
+    await flush();
+    expect((got.mock.calls[0] as [ExportViewState])[0].show).toMatchObject({ track: false, hud: true, graph: true });
+    btn().click();
+    dlgBtn('cancel').click();
+    await flush();
+    expect(got).toHaveBeenCalledTimes(1);
+  });
+
+  it('書き出し用の窓: 選んだものだけが入る(隠すものは html のクラス、速度グラフは左下に小さく、倍率は比較画面と同じ)', () => {
+    const v = mount(() => {});
+    const st = v.exportState()!;
+    const cl = document.documentElement.classList;
+    const { v2 } = exportCopy({ ...st, show: { track: false, label: false, secBox: false, hud: false, lines: false, graph: true }, graphZoom: 4 });
+    expect(['video-hide-track', 'video-hide-label', 'video-hide-secbox', 'video-hide-lines'].every((c) => cl.contains(c))).toBe(true);
+    const host = document.querySelector<HTMLElement>('#b #cmp-vgraph')!;
+    expect(host.hidden).toBe(false);
+    expect(host.querySelector('svg.speed-graph')).not.toBeNull();
+    expect(host.classList.contains('zoomed')).toBe(true);               // ×4
+    expect(v2.exportState()!.graphZoom).toBe(1);                        // 右の列のグラフは変えない
+    document.body.innerHTML = '<div id="a"></div><div id="b"></div>';
+    exportCopy({ ...st, show: { track: true, label: true, secBox: true, hud: true, lines: true, graph: false }, graphZoom: 1 });
+    expect(['video-hide-track', 'video-hide-label', 'video-hide-secbox', 'video-hide-lines'].some((c) => cl.contains(c))).toBe(false);
+    expect(document.querySelector<HTMLElement>('#b #cmp-vgraph')!.hidden).toBe(true);
+    expect(document.querySelector('#b #cmp-vgraph svg')).toBeNull();
   });
 
   it('書き出し用の窓: 同じ走行ログ・割り当てから作り直し、表示の状態と地図の位置を合わせる。元の設定は書き換えない', () => {

@@ -184,11 +184,11 @@ function makeLeafletMap(el: HTMLElement, withTiles: boolean, lineScale: number):
         if (t.heat) {
           // ヒートマップ: 縁取り無しで、加減速の色だけを細く描く(車の見分けは三角形の色で)
           for (const r of t.heat) {
-            const layer = L.polyline(ll.slice(r.from, r.to + 1), { color: r.color, weight: HEAT_WIDTH, opacity: 1, interactive: false, lineCap: 'butt' }).addTo(trackLayer);
+            const layer = L.polyline(ll.slice(r.from, r.to + 1), { color: r.color, weight: HEAT_WIDTH, opacity: 1, interactive: false, lineCap: 'butt', className: 'trk-line' }).addTo(trackLayer);
             widthLayers.push({ layer, base: HEAT_WIDTH });
           }
         } else {
-          const layer = L.polyline(ll, { color: t.color, weight: LINE_WIDTH, opacity: 1, interactive: false }).addTo(trackLayer);
+          const layer = L.polyline(ll, { color: t.color, weight: LINE_WIDTH, opacity: 1, interactive: false, className: 'trk-line' }).addTo(trackLayer);
           widthLayers.push({ layer, base: LINE_WIDTH, min: t.minWidth });
         }
         const b = L.latLngBounds(ll);
@@ -209,8 +209,8 @@ function makeLeafletMap(el: HTMLElement, withTiles: boolean, lineScale: number):
           continue;
         }
         const color = l.selected ? COLOR.selected : l.kind === 'control' ? COLOR.control : COLOR.sector;
-        L.polyline([a, b], { color: COLOR.shadow, weight: 6 * lineScale, opacity: 0.4, interactive: false }).addTo(lineLayer);
-        L.polyline([a, b], { color, weight: (l.selected ? 4 : 3) * lineScale, opacity: 1, interactive: false }).addTo(lineLayer);
+        L.polyline([a, b], { color: COLOR.shadow, weight: 6 * lineScale, opacity: 0.4, interactive: false, className: 'ln-line' }).addTo(lineLayer);
+        L.polyline([a, b], { color, weight: (l.selected ? 4 : 3) * lineScale, opacity: 1, interactive: false, className: 'ln-line' }).addTo(lineLayer);
         L.marker(b, { icon: labelIcon(l.label, l.kind), interactive: false, keyboard: false }).addTo(lineLayer);
       }
     },
