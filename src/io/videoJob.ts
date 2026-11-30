@@ -6,7 +6,20 @@ import type { XKind } from '../ui/speedGraph';
  * 動画の書き出し(案件 34)で、比較画面から書き出し用の窓へ渡す、表示の状態。
  * 書き出し用の窓は、同じ走行ログ・割り当てで比較画面を作り直し、この状態に合わせてから 1 コマずつ撮る
  */
+/** 動画に入れるもの(案件 93。「動画出力」の窓で選ぶ) */
+export interface ExportShow {
+  track: boolean;   // 走行ライン
+  label: boolean;   // 引き出しラベル
+  secBox: boolean;  // セクターの箱
+  hud: boolean;     // 左上の速度/タイム差
+  lines: boolean;   // 計測ラインとセクターの線
+  graph: boolean;   // 速度グラフ(左下)
+}
+
 export interface ExportViewState {
+  show: ExportShow;
+  /** 速度グラフの倍率(比較画面で選んでいるもの) */
+  graphZoom: number;
   mapMode: MapModeV;
   labels: LabelV;
   follow: FollowV;

@@ -42,7 +42,9 @@ export async function runVideoExport(root: HTMLElement, native: NativeBridge): P
     document.documentElement.style.setProperty('--video-label-scale', String(VIDEO.labelScale));
     document.documentElement.style.setProperty('--video-hud-scale', String(VIDEO.hudScale));
     document.documentElement.style.setProperty('--video-car-scale', String(VIDEO.carScale));
-    native.exportSetZoom?.(exportScale(job.view.mapW, job.view.mapH, W, H));
+    const zoom = exportScale(job.view.mapW, job.view.mapH, W, H);
+    document.documentElement.style.setProperty('--video-zoom', String(zoom));     // 左下のグラフの、ページの拡大を打ち消す分
+    native.exportSetZoom?.(zoom);
     const store = new ReadThroughStore(createStore());          // 設定は読むだけ(書き出しのための変更は、利用者の設定に書かない)
     const theme = new ThemeController(store);
     const session = new Session(store);

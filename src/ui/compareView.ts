@@ -16,7 +16,8 @@ import { SHOWN_MARK } from './marks';
 import { nearAnyRect } from './mapPointer';
 import { installLongPressScroll } from './longPressScroll';
 import { installScrollGrip } from './scrollGrip';
-import type { ExportViewState } from '../io/videoJob';
+import type { ExportViewState, ExportShow } from '../io/videoJob';
+import { askExportShow, defaultExportShow } from './videoExportOptions';
 import { videoBaseName } from '../core/videoExport';
 
 /**
@@ -128,6 +129,7 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
             </div>
             <div class="map-ov map-secs" id="cmp-map-secs" aria-label="セクター(地図の上)"></div>
             <div class="map-hud" id="cmp-hud" aria-hidden="true"></div>
+            <div class="map-vgraph graph-host" id="cmp-vgraph" aria-hidden="true" hidden></div>
             <div class="map-legend" id="cmp-legend" hidden>
               <span id="cmp-leg-lo"></span><i class="legend-bar" id="cmp-leg-bar" aria-hidden="true"></i><span id="cmp-leg-hi"></span>
             </div>
@@ -661,6 +663,7 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
       keepView,
     );
     graph.setMuted(hidden);
+    if (vgraph) feedVgraph();
   }
 
   /** 凡例: 速度は範囲の数値つき、加減速は「減速 ⇔ 加速」。全車共通の色であることも分かるように */
@@ -1342,10 +1345,10 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
     const onMap = shown.filter(({ c }) => !hidden.has(c.slot));
     followCamera(onMap);
     paintMini(samples.map(({ c, a }) => ({ c, t: a.t })));     // ミニセクター表: 今走っている区間(案件 6)
-    graph.setCursor(
-      xKind === 'time' ? tau : refDist,
-      samples.map(({ c, s }) => ({ slot: c.slot, x: xKind === 'time' ? localOf(c, tau) - offOf(c) : s.dist, y: s.speed })),
-    );
+    const cursorX = xKind === 'time' ? tau : refDist;
+    const cursorDots = samples.map(({ c, s }) => ({ slot: c.slot, x: xKind === 'time' ? localOf(c, tau) - offOf(c) : s.dist, y: s.speed }));
+    graph.setCursor(cursorX, cursorDots);
+    vgraph?.setCursor(cursorX, cursorDots);
     // 時間差: 基準の車が今いる位置に、その車が着くまでの時間の差。全車一致のときは、そろえたセクターからの進みで比べる
     // (セクターでは必ず 0 になる。距離の誤差が、セクターからの短い区間にしか溜まらない)
     const anchorOf = (c: Car) => ({ t: anchor?.t.get(c.slot) ?? 0, d: anchor?.d.get(c.slot) ?? 0 });
@@ -1527,7 +1530,10 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
         if (!st || !deps.exportVideo) break;
         engine.pause();
         const r = ref();
-        deps.exportVideo(st, videoBaseName(r.log.log.fileName, r.lap.number));
+        const name = videoBaseName(r.log.log.fileName, r.lap.number);
+        void askExportShow(defaultExportShow(labelMode)).then((show) => {   // 入れるものを選ぶ(保存しない)
+          if (show) deps.exportVideo?.({ ...st, show }, name);
+        });
         break;
       }
     }
@@ -1622,6 +1628,7 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
     if (!cars.length || !map) return null;
     const el = $('cmp-map');
     return {
+      show: defaultExportShow(labelMode), graphZoom: graph.zoom,
       mapMode, labels: labelMode, follow, xKind, sync: syncMode,
       hidden: [...hidden],
       off: [...off],
@@ -1651,10 +1658,45 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
     if (map) { applyingView = true; try { map.setView(st.view.lat, st.view.lon, st.view.zoom); } finally { applyingView = false; } }
     panOffset = st.panOffset ? { ...st.panOffset } : null;
     engine.setRate(1);                        // 書き出しは実際の速さ(再生速度の設定に関わらない)
-    hudOn = true;                             // 左上の速度・タイム差
+    hudOn = st.show.hud;                      // 左上の速度・タイム差
+    applyShow(st.show, st.graphZoom);
     engine.seek(0);
     renderSyncStatus();
     updateFrame();
+  }
+
+  /**
+   * 動画に入れるものの反映(案件 93)。隠すものは html のクラスで CSS が隠す(`video-hide-*`)。
+   * 速度グラフは、右の列のグラフとは別に、地図の左下に小さく置く 2 つ目のグラフ(vgraph)で描く
+   */
+  let vgraph: SpeedGraph | null = null;
+  function feedVgraph() {
+    if (!vgraph) return;
+    const r = ref();
+    vgraph.setData(
+      cars.map((c) => ({ slot: c.slot, y: c.series.speed, x: xKind === 'time' ? Float64Array.from(c.series.t, (t) => t - offOf(c)) : c.track.dist })),
+      xKind,
+      r ? r.lap.sectorTimes.flatMap((t, i) => t === null ? [] : [{ label: `S${i + 1}`, x: xKind === 'time' ? t - offOf(r) : sampleSeries(r.track, t).dist }]) : [],
+      true,
+    );
+    vgraph.setMuted(hidden);
+  }
+  function applyShow(show: ExportShow, zoom: number) {
+    const cl = document.documentElement.classList;
+    cl.toggle('video-hide-track', !show.track);
+    cl.toggle('video-hide-label', !show.label);
+    cl.toggle('video-hide-secbox', !show.secBox);
+    cl.toggle('video-hide-lines', !show.lines);
+    const host = $('cmp-vgraph');
+    host.hidden = !show.graph;
+    if (show.graph && !vgraph) {
+      vgraph = new SpeedGraph(host, () => { /* 書き出しでは操作しない */ });
+      vgraph.setYRange(prefs.yMin, prefs.yMax);
+    }
+    if (vgraph) {
+      feedVgraph();
+      for (let k = 1; k < zoom; k *= 2) vgraph.zoomIn();      // 倍率は 2 倍ずつ。比較画面と同じ倍率にする
+    }
   }
 
   function exportStep(dt: number): boolean {

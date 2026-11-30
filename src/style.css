@@ -1577,6 +1577,23 @@ html.video-export .car-lbl .lbl-txt{font-size:calc(11px * var(--video-label-scal
 html.video-export .car-lbl .lbl-line line{stroke-width:calc(1.5px * var(--video-line-scale,1))}
 /* 車の三角形: --video-car-scale 倍(向きは三角形の transform で回すので、大きさは幅・高さで変える。中心は動かさない) */
 html.video-export .car .car-tri{width:calc(16px * var(--video-car-scale,1));height:calc(16px * var(--video-car-scale,1));margin:calc(8px * (1 - var(--video-car-scale,1)))}
+/* 動画に入れるものの選択(案件 93。クラスは書き出し用の窓が付ける) */
+.video-opts{gap:6px}
+.video-opt{display:flex;align-items:center;gap:6px;cursor:pointer}
+html.video-export.video-hide-track .trk-line,
+html.video-export.video-hide-lines .ln-line,html.video-export.video-hide-lines .map-label,
+html.video-export.video-hide-label .car-lbl,
+html.video-export.video-hide-secbox #cmp-map-secs{display:none!important}
+/* 左下の速度グラフ(書き出しのときだけ): 動画の 200×180 の大きさ(ページの拡大を打ち消す)。線・文字・インジケータは不透明、軸は半透明、背景は透明 */
+.map-vgraph{display:none}
+html.video-export .map-vgraph:not([hidden]){display:flex;position:absolute;z-index:1000;left:6px;bottom:21px;width:200px;height:180px;
+  transform:scale(calc(1 / var(--video-zoom,1)));transform-origin:left bottom;pointer-events:none;background:transparent}
+html.video-export .map-vgraph .g-grid{stroke:rgba(255,255,255,.4)}
+html.video-export .map-vgraph .g-mark{stroke:rgba(255,255,255,.55)}
+html.video-export .map-vgraph .g-tick,html.video-export .map-vgraph .g-unit,html.video-export .map-vgraph .g-marklabel{fill:#fff;stroke:rgba(0,0,0,.75);stroke-width:2.5px;paint-order:stroke}
+html.video-export .map-vgraph .g-cursor-line{stroke:#fff}
+html.video-export .map-vgraph .g-handle{fill:#fff}
+html.video-export .map-vgraph .g-dot{stroke:rgba(0,0,0,.75)}
 /* 左上の速度・タイム差(書き出しのときだけ)。飾りは付けず、車の色の文字だけ */
 .map-hud{display:none}
 html.video-export .map-hud{display:block;position:absolute;left:calc(6px * var(--video-hud-scale,1));top:calc(4px * var(--video-hud-scale,1));z-index:1000;
