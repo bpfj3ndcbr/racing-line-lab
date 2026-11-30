@@ -34,7 +34,7 @@ contextBridge.exposeInMainWorld('rllNative', {
   /** 書き出し用の窓から: 依頼を受け取る・拡大率・撮る・進み具合・出来上がり */
   exportJob: () => ipcRenderer.invoke('export:job'),
   exportSetZoom: (factor) => { if (typeof factor === 'number' && factor > 0.2 && factor < 8) webFrame.setZoomFactor(factor); },
-  exportCapture: () => ipcRenderer.invoke('export:capture'),
+  exportCapture: (part) => ipcRenderer.invoke('export:capture', part === 'graph' ? 'graph' : 'track'),
   exportProgress: (done, total) => ipcRenderer.invoke('export:progress', done, total),
   exportFinish: (r) => ipcRenderer.invoke('export:finish', r),
 });

@@ -4,12 +4,15 @@
  * 動画編集ソフトで重ねる素材として、表示素材とグレースケール(透過用)の mp4 を 2 本作る
  */
 
-/** 書き出す動画の形(640×480・30fps。ビットレートは、ほかのアプリの書き出しの見本に合わせた) */
+/** 書き出す動画の形(480×480 の正方形・30fps。走行線の動画と速度グラフの動画で、同じ形。ビットレートは、ほかのアプリの書き出しの見本に合わせた) */
 export const VIDEO = {
-  width: 640,
+  width: 480,
   height: 480,
   fps: 30,
   bitrate: 370_000,
+  /** 画面の拡大率を決める基準の大きさ(動画を 640×480 にしていたときの大きさ。走行線の動画は、この拡大率のまま左右を切り落として 480×480 にする) */
+  zoomBasisW: 640,
+  zoomBasisH: 480,
   /** キーフレームの間隔(コマ数。見本と同じ 10 秒ごと) */
   keyEvery: 300,
   /** 線(走行ライン・計測ライン・セクターの線・引き出し線)の太さの倍率(画面と同じ範囲を小さな動画に収めると細くなるため) */
@@ -79,6 +82,11 @@ export function alphaToI420(src: Uint8Array, w: number, h: number, out?: Uint8Ar
 /** グレースケール素材のファイル名: 表示素材の名前の拡張子の前に _alpha を足す(例: lap15.mp4 → lap15_alpha.mp4) */
 export function alphaPathOf(path: string): string {
   return /\.mp4$/i.test(path) ? path.replace(/\.mp4$/i, '_alpha.mp4') : path + '_alpha.mp4';
+}
+
+/** 速度グラフの動画のファイル名: 走行線の動画の名前の拡張子の前に _グラフ を足す(例: lap15.mp4 → lap15_グラフ.mp4。透過用は lap15_グラフ_alpha.mp4) */
+export function graphPathOf(path: string): string {
+  return /\.mp4$/i.test(path) ? path.replace(/\.mp4$/i, '_グラフ.mp4') : path + '_グラフ.mp4';
 }
 
 /** 書き出しの初期のファイル名(拡張子なし)。ファイル名に使えない文字は _ にする */

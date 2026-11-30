@@ -48,15 +48,18 @@ function createWindow() {
 }
 
 // 動画の書き出し(案件 34): 比較画面から依頼を受け、保存先を聞いてから、画面に出さない書き出し用の窓を開く。
-// 書き出し用の窓は、同じアプリを ?video-export で開き、比較画面を作り直して 1 コマずつ撮り、mp4 を 2 本作って返す
+// 書き出し用の窓は、同じアプリを ?video-export で開き、比較画面を作り直して 1 コマずつ撮り、走行線の mp4(色・透過用の 2 本)と、あれば速度グラフの mp4(同じく 2 本)を作って返す。
+// 窓の幅は動画の 2 倍で、左半分に走行線、右半分に速度グラフを描き、それぞれを撮る
 /** 書き出しの大きさ(src/core/videoExport.ts の VIDEO と同じ) */
-const VIDEO_W = 640, VIDEO_H = 480;
+const VIDEO_W = 480, VIDEO_H = 480;
 /** 書き出し用の窓から、この時間(ms)便りが無ければ、止まったとみなして打ち切る(画面が待ったままにならないように) */
 const EXPORT_STALL_MS = 60 * 1000;
 /** 書き出し中のもの(同時に 1 つだけ) */
 let exportRun = null;
 /** グレースケール素材のファイル名(src/core/videoExport.ts の alphaPathOf と同じ) */
 const alphaPathOf = (p) => (/\.mp4$/i.test(p) ? p.replace(/\.mp4$/i, '_alpha.mp4') : p + '_alpha.mp4');
+/** 速度グラフの動画のファイル名(src/core/videoExport.ts の graphPathOf と同じ) */
+const graphPathOf = (p) => (/\.mp4$/i.test(p) ? p.replace(/\.mp4$/i, '_グラフ.mp4') : p + '_グラフ.mp4');
 /** 書き出し用の窓からの呼び出しか(そうなら、便りがあったと記録する) */
 const fromExport = (e) => {
   const ok = !!exportRun && !exportRun.win.isDestroyed() && e.sender === exportRun.win.webContents;
@@ -76,7 +79,7 @@ async function startExport(job) {
   const filePath = /\.mp4$/i.test(r.filePath) ? r.filePath : r.filePath + '.mp4';
   return new Promise((resolve) => {
     const ew = new BrowserWindow({
-      width: VIDEO_W, height: VIDEO_H, useContentSize: true, show: false, frame: false,
+      width: VIDEO_W * 2, height: VIDEO_H, useContentSize: true, show: false, frame: false,
       transparent: true, backgroundColor: '#00000000',
       webPreferences: {
         preload: path.join(__dirname, 'preload.cjs'),
@@ -140,9 +143,9 @@ app.whenReady().then(() => {
   ipcMain.on('export:cancel', (e) => { if (exportRun && win && e.sender === win.webContents) exportRun.cancel = true; });
   // 書き出し用の窓から
   ipcMain.handle('export:job', (e) => (fromExport(e) ? exportRun.job : null));
-  ipcMain.handle('export:capture', async (e) => {
+  ipcMain.handle('export:capture', async (e, part) => {
     if (!fromExport(e)) return null;
-    let img = await e.sender.capturePage({ x: 0, y: 0, width: VIDEO_W, height: VIDEO_H });
+    let img = await e.sender.capturePage({ x: part === 'graph' ? VIDEO_W : 0, y: 0, width: VIDEO_W, height: VIDEO_H });
     const s = img.getSize();
     if (s.width !== VIDEO_W || s.height !== VIDEO_H) img = img.resize({ width: VIDEO_W, height: VIDEO_H, quality: 'best' });
     const z = img.getSize();
@@ -159,10 +162,14 @@ app.whenReady().then(() => {
     if (!r || r.ok !== true) { run.done({ ok: false, canceled: !!(r && r.canceled), error: r && typeof r.error === 'string' ? r.error : undefined }); return true; }
     if (!(r.color instanceof Uint8Array) || !(r.alpha instanceof Uint8Array)) { run.done({ ok: false, error: '動画の中身がありません' }); return true; }
     const alphaPath = alphaPathOf(run.filePath);
+    const g = r.graph && r.graph.color instanceof Uint8Array && r.graph.alpha instanceof Uint8Array ? r.graph : null;
+    const graphPath = g ? graphPathOf(run.filePath) : undefined;
+    const graphAlphaPath = graphPath ? alphaPathOf(graphPath) : undefined;
     try {
       fs.writeFileSync(run.filePath, r.color);
       fs.writeFileSync(alphaPath, r.alpha);
-      run.done({ ok: true, path: run.filePath, alphaPath });
+      if (g && graphPath && graphAlphaPath) { fs.writeFileSync(graphPath, g.color); fs.writeFileSync(graphAlphaPath, g.alpha); }
+      run.done({ ok: true, path: run.filePath, alphaPath, graphPath, graphAlphaPath });
     } catch (err) { run.done({ ok: false, error: String(err && err.message || err) }); }
     return true;
   });

@@ -62,12 +62,12 @@ export interface NativeBridge {
   exportJob?(): Promise<VideoJob | null>;
   /** 書き出し用の窓から: 画面の拡大率(書き出しの大きさに、画面の地図と同じ範囲を収めるため) */
   exportSetZoom?(factor: number): void;
-  /** 書き出し用の窓から: 窓の中身を撮る(BGRA。色はアルファを掛けた値) */
-  exportCapture?(): Promise<{ width: number; height: number; data: Uint8Array } | null>;
+  /** 書き出し用の窓から: 窓の中身を撮る(BGRA。色はアルファを掛けた値)。part = 走行線(左半分)か速度グラフ(右半分) */
+  exportCapture?(part: 'track' | 'graph'): Promise<{ width: number; height: number; data: Uint8Array } | null>;
   /** 書き出し用の窓から: 進み具合を知らせる。取り消されていれば true */
   exportProgress?(done: number, total: number): Promise<boolean>;
-  /** 書き出し用の窓から: 出来上がった 2 本(表示素材・グレースケール)を渡して、保存してもらう。または失敗・取り消しを知らせる */
-  exportFinish?(r: { ok: true; color: Uint8Array; alpha: Uint8Array } | { ok: false; canceled?: boolean; error?: string }): Promise<void>;
+  /** 書き出し用の窓から: 出来上がった動画(走行線の表示素材・グレースケール、あれば速度グラフの 2 本)を渡して、保存してもらう。または失敗・取り消しを知らせる */
+  exportFinish?(r: { ok: true; color: Uint8Array; alpha: Uint8Array; graph?: { color: Uint8Array; alpha: Uint8Array } } | { ok: false; canceled?: boolean; error?: string }): Promise<void>;
 }
 declare global { interface Window { rllNative?: NativeBridge } }
 

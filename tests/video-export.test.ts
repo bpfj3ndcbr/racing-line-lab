@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { VIDEO, alphaPathOf, alphaToI420, bgraToI420, exportScale, frameCount, parseVbo, videoBaseName, type TrackLog } from '../src/core';
+import { VIDEO, alphaPathOf, alphaToI420, bgraToI420, exportScale, frameCount, graphPathOf, parseVbo, videoBaseName, type TrackLog } from '../src/core';
 import { MemoryStore, ReadThroughStore } from '../src/io/storage';
 import type { ExportViewState } from '../src/io/videoJob';
 import { Session } from '../src/store/session';
@@ -24,13 +24,14 @@ describe('動画の書き出しの計算(案件 34)', () => {
     expect(frameCount(1)).toBe(31);
     expect(frameCount(146.5)).toBe(4396);
     expect(frameCount(146.51)).toBe(4396);
-    expect(VIDEO).toMatchObject({ width: 640, height: 480, fps: 30, bitrate: 370_000, lineScale: 2, labelScale: 4 });
+    expect(VIDEO).toMatchObject({ width: 480, height: 480, fps: 30, bitrate: 370_000, lineScale: 2, labelScale: 4 });
   });
 
-  it('拡大の割合: 画面の地図の範囲が 640×480 に全部入る方に合わせる', () => {
-    expect(exportScale(1280, 960)).toBe(0.5);
-    expect(exportScale(1000, 800)).toBeCloseTo(0.6, 6);        // 縦で決まる(横は余白が増える)
-    expect(exportScale(1600, 600)).toBeCloseTo(0.4, 6);        // 横で決まる
+  it('拡大の割合: 画面の地図の範囲が書き出しの大きさ(480×480)に全部入る方に合わせる', () => {
+    expect(exportScale(960, 960)).toBe(0.5);
+    expect(exportScale(1000, 800)).toBeCloseTo(0.48, 6);       // 横で決まる(縦は範囲が増える)
+    expect(exportScale(600, 1600)).toBeCloseTo(0.3, 6);        // 縦で決まる
+    expect(exportScale(1280, 960, 640, 480)).toBe(0.5);        // 大きさを渡せば、ほかの形でも使える
     expect(exportScale(960, 540, 1920, 1080)).toBe(2);
     expect(exportScale(0, 0)).toBe(1);                          // 大きさが測れないときは等倍
   });
@@ -54,6 +55,9 @@ describe('動画の書き出しの計算(案件 34)', () => {
     expect(alphaPathOf('/a/lap15.mp4')).toBe('/a/lap15_alpha.mp4');
     expect(alphaPathOf('/a/lap15.MP4')).toBe('/a/lap15_alpha.mp4');
     expect(alphaPathOf('/a/lap15')).toBe('/a/lap15_alpha.mp4');
+    expect(graphPathOf('/a/lap15.mp4')).toBe('/a/lap15_グラフ.mp4');            // 速度グラフの動画。透過用は、さらに _alpha
+    expect(alphaPathOf(graphPathOf('/a/lap15.mp4'))).toBe('/a/lap15_グラフ_alpha.mp4');
+    expect(graphPathOf('/a/lap15')).toBe('/a/lap15_グラフ.mp4');
     expect(videoBaseName('session_autopolis.vbo', 3)).toBe('session_autopolis_lap3');
     expect(videoBaseName('a/b:c.vbo', null)).toBe('a_b_c');
     expect(videoBaseName('.vbo', 1)).toBe('racing-line_lap1');
@@ -131,7 +135,7 @@ describe('比較画面の「動画出力」(案件 34)', () => {
     const [st, name] = got.mock.calls[0] as [ExportViewState, string];
     expect(name).toBe('u_lap1');
     expect(st).toMatchObject({ mapMode: 'speed', labels: 'speed', follow: 'A', hidden: [], off: [], anchor: null, panOffset: null, autoSync: false });
-    expect(st.show).toEqual({ track: true, label: true, secBox: true, hud: false, lines: true, graph: true });   // ラベルが「速度・差」なら、左上は初めは外す
+    expect(st.show).toEqual({ track: true, label: true, secBox: true, hud: false, lines: true, graph: true, trackFrame: false, graphFrame: false });   // ラベルが「速度・差」なら、左上は初めは外す
     expect(st.graphZoom).toBe(1);
     expect(st.view).toEqual(fake.getView());
   });
@@ -141,7 +145,8 @@ describe('比較画面の「動画出力」(案件 34)', () => {
     mount(got);
     click('[data-act="carlabel"][data-label="name"]');
     btn().click();
-    expect(document.querySelectorAll<HTMLInputElement>('.video-opts input').length).toBe(6);
+    expect(document.querySelectorAll<HTMLElement>('.video-opts h4').length).toBe(2);   // 見出し: 走行ライン・グラフ
+    expect(document.querySelectorAll<HTMLInputElement>('.video-opts input').length).toBe(8);
     expect(document.querySelector<HTMLInputElement>('.video-opts input[data-key="hud"]')!.checked).toBe(true);
     const off = document.querySelector<HTMLInputElement>('.video-opts input[data-key="track"]')!;
     off.checked = false; off.dispatchEvent(new Event('change'));
@@ -158,16 +163,17 @@ describe('比較画面の「動画出力」(案件 34)', () => {
     const v = mount(() => {});
     const st = v.exportState()!;
     const cl = document.documentElement.classList;
-    const { v2 } = exportCopy({ ...st, show: { track: false, label: false, secBox: false, hud: false, lines: false, graph: true }, graphZoom: 4 });
+    const { v2 } = exportCopy({ ...st, show: { track: false, label: false, secBox: false, hud: false, lines: false, graph: true, trackFrame: true, graphFrame: true }, graphZoom: 4 });
     expect(['video-hide-track', 'video-hide-label', 'video-hide-secbox', 'video-hide-lines'].every((c) => cl.contains(c))).toBe(true);
     const host = document.querySelector<HTMLElement>('#b #cmp-vgraph')!;
     expect(host.hidden).toBe(false);
     expect(host.querySelector('svg.speed-graph')).not.toBeNull();
     expect(host.classList.contains('zoomed')).toBe(true);               // ×4
+    expect(cl.contains('video-frame-track') && cl.contains('video-frame-graph')).toBe(true);   // 枠線
     expect(v2.exportState()!.graphZoom).toBe(1);                        // 右の列のグラフは変えない
     document.body.innerHTML = '<div id="a"></div><div id="b"></div>';
-    exportCopy({ ...st, show: { track: true, label: true, secBox: true, hud: true, lines: true, graph: false }, graphZoom: 1 });
-    expect(['video-hide-track', 'video-hide-label', 'video-hide-secbox', 'video-hide-lines'].some((c) => cl.contains(c))).toBe(false);
+    exportCopy({ ...st, show: { track: true, label: true, secBox: true, hud: true, lines: true, graph: false, trackFrame: false, graphFrame: false }, graphZoom: 1 });
+    expect(['video-hide-track', 'video-hide-label', 'video-hide-secbox', 'video-hide-lines', 'video-frame-track', 'video-frame-graph'].some((c) => cl.contains(c))).toBe(false);
     expect(document.querySelector<HTMLElement>('#b #cmp-vgraph')!.hidden).toBe(true);
     expect(document.querySelector('#b #cmp-vgraph svg')).toBeNull();
   });
