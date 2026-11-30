@@ -24,7 +24,8 @@
     "vitest": "^2.1.0"
   },
   "dependencies": {
-    "leaflet": "^1.9.4"
+    "leaflet": "^1.9.4",
+    "mp4-muxer": "^5.2.2"
   },
   "main": "electron/main.cjs",
   "description": "シンプル走行ライン比較ツール",

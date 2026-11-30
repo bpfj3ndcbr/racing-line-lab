@@ -75,7 +75,14 @@ export function tileUrlTemplate(native: { tileUrl?: string } | undefined = windo
   return native?.tileUrl ?? GSI_PHOTO;
 }
 
-export const createLeafletMap: MapFactory = (el): TrackMap => {
+export const createLeafletMap: MapFactory = (el) => makeLeafletMap(el, true, 1);
+/**
+ * 動画の書き出し用(案件 34): 地図の画像(背景)を読まない地図。走行ラインなど、上に描くものだけを出す。
+ * 線の太さは lineScale 倍にする
+ */
+export const overlayMapFactory = (lineScale: number): MapFactory => (el) => makeLeafletMap(el, false, lineScale);
+
+function makeLeafletMap(el: HTMLElement, withTiles: boolean, lineScale: number): TrackMap {
   // keyboard:false … 矢印キー・+/- で地図が動かないようにする(キーは再生の操作に使う)
   const map = L.map(el, { preferCanvas: true, minZoom: 10, maxZoom: 20, zoomControl: false, keyboard: false });
   // 少しずれただけでは地図を動かさない(タップのつもりで指がずれたときに、追従が「固定」に戻らないように。案件 43)。
@@ -84,7 +91,7 @@ export const createLeafletMap: MapFactory = (el): TrackMap => {
   if (drag) drag.options.clickTolerance = 15;
   L.control.zoom({ position: 'bottomleft', zoomInTitle: '拡大', zoomOutTitle: '縮小' }).addTo(map);
   map.setView([33.0385, 130.9735], 15);
-  L.tileLayer(tileUrlTemplate(), { maxNativeZoom: 18, maxZoom: 20, attribution: GSI_ATTRIBUTION }).addTo(map);
+  if (withTiles) L.tileLayer(tileUrlTemplate(), { maxNativeZoom: 18, maxZoom: 20, attribution: GSI_ATTRIBUTION }).addTo(map);
 
   const trackLayer = L.layerGroup().addTo(map);
   const guideLayer = L.layerGroup().addTo(map);
@@ -96,7 +103,7 @@ export const createLeafletMap: MapFactory = (el): TrackMap => {
   let bounds: L.LatLngBounds | null = null;
   let lineBounds: L.LatLngBounds | null = null;
   let widthLayers: { layer: L.Polyline; base: number; min?: number }[] = [];
-  const applyWidths = () => { const z = map.getZoom(); for (const t of widthLayers) t.layer.setStyle({ weight: lineWidth(z, t.base, t.min) }); };
+  const applyWidths = () => { const z = map.getZoom(); for (const t of widthLayers) t.layer.setStyle({ weight: lineWidth(z, t.base, t.min) * lineScale }); };
   map.on('zoom', applyWidths);
   map.on('zoomend', applyWidths);
 
@@ -202,8 +209,8 @@ export const createLeafletMap: MapFactory = (el): TrackMap => {
           continue;
         }
         const color = l.selected ? COLOR.selected : l.kind === 'control' ? COLOR.control : COLOR.sector;
-        L.polyline([a, b], { color: COLOR.shadow, weight: 6, opacity: 0.4, interactive: false }).addTo(lineLayer);
-        L.polyline([a, b], { color, weight: l.selected ? 4 : 3, opacity: 1, interactive: false }).addTo(lineLayer);
+        L.polyline([a, b], { color: COLOR.shadow, weight: 6 * lineScale, opacity: 0.4, interactive: false }).addTo(lineLayer);
+        L.polyline([a, b], { color, weight: (l.selected ? 4 : 3) * lineScale, opacity: 1, interactive: false }).addTo(lineLayer);
         L.marker(b, { icon: labelIcon(l.label, l.kind), interactive: false, keyboard: false }).addTo(lineLayer);
       }
     },
@@ -281,4 +288,4 @@ export const createLeafletMap: MapFactory = (el): TrackMap => {
     invalidate() { map.invalidateSize(); },
     destroy() { detachPointer(); map.remove(); },
   };
-};
+}

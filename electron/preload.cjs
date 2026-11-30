@@ -1,5 +1,5 @@
 'use strict';
-const { contextBridge, ipcRenderer, webUtils } = require('electron');
+const { contextBridge, ipcRenderer, webFrame, webUtils } = require('electron');
 
 // 画面側(renderer)に渡す窓口。Node の機能そのものは渡さず、必要な操作だけを公開する。
 contextBridge.exposeInMainWorld('rllNative', {
@@ -23,4 +23,18 @@ contextBridge.exposeInMainWorld('rllNative', {
   tilesPrefetch: (list) => ipcRenderer.invoke('tiles:prefetch', list),
   /** 新しい版の確認(案件 52): 押したときだけ、GitHub のタグの名前の一覧を取る。{ ok, tags? } */
   checkUpdate: () => ipcRenderer.invoke('update:check'),
+  /** 動画の書き出し(案件 34)。比較画面の窓から: 保存先を聞いて書き出す(終わると { ok, path?, alphaPath?, canceled?, error? }) */
+  exportVideo: (job) => ipcRenderer.invoke('export:start', job),
+  exportCancel: () => { ipcRenderer.send('export:cancel'); },
+  onExportProgress: (cb) => {
+    const f = (_e, done, total) => cb(done, total);
+    ipcRenderer.on('export:progress', f);
+    return () => { ipcRenderer.removeListener('export:progress', f); };
+  },
+  /** 書き出し用の窓から: 依頼を受け取る・拡大率・撮る・進み具合・出来上がり */
+  exportJob: () => ipcRenderer.invoke('export:job'),
+  exportSetZoom: (factor) => { if (typeof factor === 'number' && factor > 0.2 && factor < 8) webFrame.setZoomFactor(factor); },
+  exportCapture: () => ipcRenderer.invoke('export:capture'),
+  exportProgress: (done, total) => ipcRenderer.invoke('export:progress', done, total),
+  exportFinish: (r) => ipcRenderer.invoke('export:finish', r),
 });

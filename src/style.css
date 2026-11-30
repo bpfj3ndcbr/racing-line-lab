@@ -1558,3 +1558,28 @@ body.resizing iframe,body.resizing .map{pointer-events:none}
 
 /* 各画面(使い方・データ管理・設定)の最下部のフッター(案件 87) */
 .app-foot{padding:18px 16px 22px;text-align:center;color:var(--muted);font-size:11px}
+
+/* ---------- 動画の書き出し(案件 34。デスクトップ版だけ) ---------- */
+.cmp-export{flex:none}
+.modal.video-progress{min-width:320px}
+.video-progress-text{font-variant-numeric:tabular-nums}
+.video-progress-bar{display:block;width:100%;height:10px;margin:4px 0 12px;accent-color:var(--accent)}
+/* 書き出し用の窓(画面に出さない): 地図の上の表示(走行ライン・ラベル・セクターの箱)だけを、背景なしで窓いっぱいに描く。
+   地図の画像・札・拡大縮小のボタン・出典は出さない(地図の画像を描かないので、出典の表記も要らない) */
+html.video-export,html.video-export body{background:transparent!important;overflow:hidden}
+html.video-export body *{visibility:hidden!important}
+html.video-export .cmp-map,html.video-export .cmp-map *{visibility:visible!important}
+html.video-export .cmp-map{position:fixed!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;border:0!important;background:transparent!important;z-index:1}
+html.video-export .leaflet-container{background:transparent!important}
+html.video-export .leaflet-control-container,html.video-export .map-tools{display:none!important}
+/* 引き出しラベル: 文字は --video-label-scale 倍、引き出し線は --video-line-scale 倍(値は書き出し用の窓が VIDEO から入れる) */
+html.video-export .car-lbl .lbl-txt{font-size:calc(11px * var(--video-label-scale,1));padding:0 calc(5px * var(--video-label-scale,1));border-radius:calc(3px * var(--video-label-scale,1))}
+html.video-export .car-lbl .lbl-line line{stroke-width:calc(1.5px * var(--video-line-scale,1))}
+/* 車の三角形: --video-car-scale 倍(向きは三角形の transform で回すので、大きさは幅・高さで変える。中心は動かさない) */
+html.video-export .car .car-tri{width:calc(16px * var(--video-car-scale,1));height:calc(16px * var(--video-car-scale,1));margin:calc(8px * (1 - var(--video-car-scale,1)))}
+/* 左上の速度・タイム差(書き出しのときだけ)。飾りは付けず、車の色の文字だけ */
+.map-hud{display:none}
+html.video-export .map-hud{display:block;position:absolute;left:calc(6px * var(--video-hud-scale,1));top:calc(4px * var(--video-hud-scale,1));z-index:1000;
+  font-size:calc(11px * var(--video-hud-scale,1));font-weight:700;line-height:1.3;white-space:nowrap;pointer-events:none;font-variant-numeric:tabular-nums}
+.map-hud .hud-a{color:var(--a-lbl,#ff7b7b)}.map-hud .hud-b{color:var(--b-lbl,#7fc0ff)}
+.map-hud .hud-c{color:var(--c-lbl,#6fe08a)}.map-hud .hud-d{color:var(--d-lbl,#ffc94d)}

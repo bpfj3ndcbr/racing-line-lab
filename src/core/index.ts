@@ -21,3 +21,4 @@ export * from './lapEnd';
 export * from './trackPreview';
 export * from './version';
 export * from './trim';
+export * from './videoExport';

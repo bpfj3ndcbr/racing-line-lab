@@ -44,7 +44,68 @@ function createWindow() {
   });
   if (DEV_URL) void win.loadURL(DEV_URL);
   else void win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
-  win.on('closed', () => { win = null; });
+  win.on('closed', () => { win = null; exportRun?.done({ ok: false, canceled: true }); });
+}
+
+// 動画の書き出し(案件 34): 比較画面から依頼を受け、保存先を聞いてから、画面に出さない書き出し用の窓を開く。
+// 書き出し用の窓は、同じアプリを ?video-export で開き、比較画面を作り直して 1 コマずつ撮り、mp4 を 2 本作って返す
+/** 書き出しの大きさ(src/core/videoExport.ts の VIDEO と同じ) */
+const VIDEO_W = 640, VIDEO_H = 480;
+/** 書き出し用の窓から、この時間(ms)便りが無ければ、止まったとみなして打ち切る(画面が待ったままにならないように) */
+const EXPORT_STALL_MS = 60 * 1000;
+/** 書き出し中のもの(同時に 1 つだけ) */
+let exportRun = null;
+/** グレースケール素材のファイル名(src/core/videoExport.ts の alphaPathOf と同じ) */
+const alphaPathOf = (p) => (/\.mp4$/i.test(p) ? p.replace(/\.mp4$/i, '_alpha.mp4') : p + '_alpha.mp4');
+/** 書き出し用の窓からの呼び出しか(そうなら、便りがあったと記録する) */
+const fromExport = (e) => {
+  const ok = !!exportRun && !exportRun.win.isDestroyed() && e.sender === exportRun.win.webContents;
+  if (ok) exportRun.beat = Date.now();
+  return ok;
+};
+
+async function startExport(job) {
+  if (exportRun) return { ok: false, error: '書き出し中です' };
+  if (!job || typeof job !== 'object' || typeof job.fileName !== 'string') return { ok: false, error: '依頼の形が違います' };
+  const name = path.basename(job.fileName).replace(/\.mp4$/i, '') + '.mp4';
+  const r = await dialog.showSaveDialog(win ?? undefined, {
+    defaultPath: path.join(app.getPath('downloads'), name),
+    filters: [{ name: 'MP4 動画', extensions: ['mp4'] }],
+  });
+  if (r.canceled || !r.filePath) return { ok: false, canceled: true };
+  const filePath = /\.mp4$/i.test(r.filePath) ? r.filePath : r.filePath + '.mp4';
+  return new Promise((resolve) => {
+    const ew = new BrowserWindow({
+      width: VIDEO_W, height: VIDEO_H, useContentSize: true, show: false, frame: false,
+      transparent: true, backgroundColor: '#00000000',
+      webPreferences: {
+        preload: path.join(__dirname, 'preload.cjs'),
+        contextIsolation: true, nodeIntegration: false, sandbox: true,
+        offscreen: true, backgroundThrottling: false,
+      },
+    });
+    const watch = setInterval(() => {
+      if (exportRun?.win === ew && Date.now() - exportRun.beat > EXPORT_STALL_MS) exportRun.done({ ok: false, error: '書き出しが途中で止まりました' });
+    }, 5000);
+    exportRun = {
+      job, win: ew, filePath, cancel: false, beat: Date.now(),
+      done(v) {
+        if (exportRun?.win !== ew) return;
+        clearInterval(watch);
+        exportRun = null;
+        if (!ew.isDestroyed()) ew.destroy();
+        resolve(v);
+      },
+    };
+    ew.webContents.setFrameRate(60);
+    ew.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    ew.webContents.on('will-navigate', (e) => e.preventDefault());
+    ew.webContents.on('render-process-gone', () => exportRun?.done({ ok: false, error: '書き出し用の画面が止まりました' }));
+    ew.on('closed', () => exportRun?.done({ ok: false, error: '書き出し用の画面が閉じられました' }));
+    win?.webContents.send('export:progress', 0, 0);            // 保存先が決まった: 準備中の表示を出す
+    if (DEV_URL) void ew.loadURL(DEV_URL + (DEV_URL.includes('?') ? '&' : '?') + 'video-export=1');
+    else void ew.loadFile(path.join(__dirname, '..', 'dist', 'index.html'), { query: { 'video-export': '1' } });
+  });
 }
 
 app.whenReady().then(() => {
@@ -72,6 +133,38 @@ app.whenReady().then(() => {
       if (!st.isFile() || st.size > 500 * 1024 * 1024) return null;
       return fs.readFileSync(p, 'utf8');
     } catch { return null; }
+  });
+
+  // 動画の書き出し(案件 34)。比較画面の窓から
+  ipcMain.handle('export:start', (e, job) => (win && e.sender === win.webContents ? startExport(job) : { ok: false }));
+  ipcMain.on('export:cancel', (e) => { if (exportRun && win && e.sender === win.webContents) exportRun.cancel = true; });
+  // 書き出し用の窓から
+  ipcMain.handle('export:job', (e) => (fromExport(e) ? exportRun.job : null));
+  ipcMain.handle('export:capture', async (e) => {
+    if (!fromExport(e)) return null;
+    let img = await e.sender.capturePage({ x: 0, y: 0, width: VIDEO_W, height: VIDEO_H });
+    const s = img.getSize();
+    if (s.width !== VIDEO_W || s.height !== VIDEO_H) img = img.resize({ width: VIDEO_W, height: VIDEO_H, quality: 'best' });
+    const z = img.getSize();
+    return { width: z.width, height: z.height, data: img.toBitmap() };
+  });
+  ipcMain.handle('export:progress', (e, done, total) => {
+    if (!fromExport(e)) return true;
+    if (Number.isFinite(done) && Number.isFinite(total)) win?.webContents.send('export:progress', done, total);
+    return exportRun.cancel;
+  });
+  ipcMain.handle('export:finish', (e, r) => {
+    if (!fromExport(e)) return false;
+    const run = exportRun;
+    if (!r || r.ok !== true) { run.done({ ok: false, canceled: !!(r && r.canceled), error: r && typeof r.error === 'string' ? r.error : undefined }); return true; }
+    if (!(r.color instanceof Uint8Array) || !(r.alpha instanceof Uint8Array)) { run.done({ ok: false, error: '動画の中身がありません' }); return true; }
+    const alphaPath = alphaPathOf(run.filePath);
+    try {
+      fs.writeFileSync(run.filePath, r.color);
+      fs.writeFileSync(alphaPath, r.alpha);
+      run.done({ ok: true, path: run.filePath, alphaPath });
+    } catch (err) { run.done({ ok: false, error: String(err && err.message || err) }); }
+    return true;
   });
 
   // 地図の保存(案件 2)。保存先はユーザーデータ内の tiles フォルダ
