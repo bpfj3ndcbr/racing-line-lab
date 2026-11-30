@@ -1569,7 +1569,7 @@ body.resizing iframe,body.resizing .map{pointer-events:none}
 html.video-export,html.video-export body{background:transparent!important;overflow:hidden}
 html.video-export body *{visibility:hidden!important}
 html.video-export .cmp-map,html.video-export .cmp-map *{visibility:visible!important}
-html.video-export .cmp-map{position:fixed!important;inset:0!important;width:auto!important;height:auto!important;margin:0!important;border:0!important;background:transparent!important;z-index:1}
+html.video-export .cmp-map{position:fixed!important;left:0!important;top:0!important;width:calc(480px / var(--video-zoom,1))!important;height:calc(480px / var(--video-zoom,1))!important;margin:0!important;border:0!important;background:transparent!important;z-index:1}
 html.video-export .leaflet-container{background:transparent!important}
 html.video-export .leaflet-control-container,html.video-export .map-tools{display:none!important}
 /* 引き出しラベル: 文字は --video-label-scale 倍、引き出し線は --video-line-scale 倍(値は書き出し用の窓が VIDEO から入れる) */
@@ -1579,15 +1579,25 @@ html.video-export .car-lbl .lbl-line line{stroke-width:calc(1.5px * var(--video-
 html.video-export .car .car-tri{width:calc(16px * var(--video-car-scale,1));height:calc(16px * var(--video-car-scale,1));margin:calc(8px * (1 - var(--video-car-scale,1)))}
 /* 動画に入れるものの選択(案件 93。クラスは書き出し用の窓が付ける) */
 .video-opts{gap:6px}
+.video-opts h4{margin:8px 0 2px}.video-opts h4:first-child{margin-top:0}
 .video-opt{display:flex;align-items:center;gap:6px;cursor:pointer}
 html.video-export.video-hide-track .trk-line,
 html.video-export.video-hide-lines .ln-line,html.video-export.video-hide-lines .map-label,
 html.video-export.video-hide-label .car-lbl,
 html.video-export.video-hide-secbox #cmp-map-secs{display:none!important}
-/* 左下の速度グラフ(書き出しのときだけ): 動画の 200×180 の大きさ(ページの拡大を打ち消す)。線・文字・インジケータは不透明、軸は半透明、背景は透明 */
+/* 速度グラフ(書き出しのときだけ): 窓の右半分(動画の 480×480)に、別の動画として描く。窓の左半分は走行線。
+   ページの拡大(--video-zoom)を打ち消し、240×240 の画面を 2 倍にして 480×480 にする(文字・目盛りを大きくするため)。
+   線・文字・インジケータは不透明、軸は半透明、背景は透明 */
 .map-vgraph{display:none}
-html.video-export .map-vgraph:not([hidden]){display:flex;position:absolute;z-index:1000;left:6px;bottom:21px;width:200px;height:180px;
-  transform:scale(calc(1 / var(--video-zoom,1)));transform-origin:left bottom;pointer-events:none;background:transparent}
+html.video-export .map-vgraph:not([hidden]){display:flex;position:fixed;z-index:1000;left:calc(480px / var(--video-zoom,1));top:0;width:240px;height:240px;
+  transform:scale(calc(2 / var(--video-zoom,1)));transform-origin:left top;pointer-events:none;background:transparent}
+/* 拡大したときの下のルーラーは、動画には要らない */
+html.video-export .map-vgraph .g-ruler{display:none!important}
+/* 枠線(2px の半透明。動画の 2 画素になるよう、ページの拡大・グラフの 2 倍を打ち消した太さにする) */
+.map-vframe{display:none}
+html.video-export.video-frame-track .map-vframe{display:block;position:fixed;z-index:1500;left:0;top:0;box-sizing:border-box;pointer-events:none;
+  width:calc(480px / var(--video-zoom,1));height:calc(480px / var(--video-zoom,1));border:calc(2px / var(--video-zoom,1)) solid rgba(255,255,255,.5)}
+html.video-export.video-frame-graph .map-vgraph{box-sizing:border-box;border:1px solid rgba(255,255,255,.5)}
 html.video-export .map-vgraph .g-grid{stroke:rgba(255,255,255,.4)}
 html.video-export .map-vgraph .g-mark{stroke:rgba(255,255,255,.55)}
 html.video-export .map-vgraph .g-tick,html.video-export .map-vgraph .g-unit,html.video-export .map-vgraph .g-marklabel{fill:#fff;stroke:rgba(0,0,0,.75);stroke-width:2.5px;paint-order:stroke}

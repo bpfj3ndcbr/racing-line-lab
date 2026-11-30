@@ -65,7 +65,7 @@ export async function startVideoExport(
   try {
     const r = await native.exportVideo(job);
     finished = true;
-    if (r.ok) session.say(`動画を書き出しました(${baseName(r.path)} と ${baseName(r.alphaPath)})。`);
+    if (r.ok) session.say(`動画を書き出しました(${[r.path, r.alphaPath, r.graphPath, r.graphAlphaPath].filter((p): p is string => !!p).map(baseName).join('・')})。`);
     else if (r.canceled) { if (started) session.say('動画の書き出しを取り消しました。'); }
     else session.say(`動画を書き出せませんでした${r.error ? `(${r.error})` : ''}。`, true);
   } catch (e) {

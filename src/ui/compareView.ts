@@ -130,6 +130,7 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
             <div class="map-ov map-secs" id="cmp-map-secs" aria-label="セクター(地図の上)"></div>
             <div class="map-hud" id="cmp-hud" aria-hidden="true"></div>
             <div class="map-vgraph graph-host" id="cmp-vgraph" aria-hidden="true" hidden></div>
+            <div class="map-vframe" id="cmp-vframe" aria-hidden="true"></div>
             <div class="map-legend" id="cmp-legend" hidden>
               <span id="cmp-leg-lo"></span><i class="legend-bar" id="cmp-leg-bar" aria-hidden="true"></i><span id="cmp-leg-hi"></span>
             </div>
@@ -1687,6 +1688,8 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
     cl.toggle('video-hide-label', !show.label);
     cl.toggle('video-hide-secbox', !show.secBox);
     cl.toggle('video-hide-lines', !show.lines);
+    cl.toggle('video-frame-track', show.trackFrame);
+    cl.toggle('video-frame-graph', show.graphFrame);
     const host = $('cmp-vgraph');
     host.hidden = !show.graph;
     if (show.graph && !vgraph) {

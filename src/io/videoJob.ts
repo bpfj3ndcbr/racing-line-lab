@@ -13,7 +13,9 @@ export interface ExportShow {
   secBox: boolean;  // セクターの箱
   hud: boolean;     // 左上の速度/タイム差
   lines: boolean;   // 計測ラインとセクターの線
-  graph: boolean;   // 速度グラフ(左下)
+  graph: boolean;   // 速度グラフの動画
+  trackFrame: boolean;  // 走行ラインの動画の枠線
+  graphFrame: boolean;  // グラフの動画の枠線
 }
 
 export interface ExportViewState {
@@ -53,5 +55,5 @@ export interface VideoJob {
 }
 
 export type VideoResult =
-  | { ok: true; path: string; alphaPath: string }
+  | { ok: true; path: string; alphaPath: string; graphPath?: string; graphAlphaPath?: string }
   | { ok: false; canceled?: boolean; error?: string };
