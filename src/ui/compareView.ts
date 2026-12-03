@@ -1532,7 +1532,7 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
         engine.pause();
         const r = ref();
         const name = videoBaseName(r.log.log.fileName, r.lap.number);
-        void askExportShow(defaultExportShow(labelMode)).then((show) => {   // 入れるものを選ぶ(保存しない)
+        void askExportShow(defaultExportShow()).then((show) => {   // 入れるものを選ぶ(保存しない)
           if (show) deps.exportVideo?.({ ...st, show }, name);
         });
         break;
@@ -1629,7 +1629,7 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
     if (!cars.length || !map) return null;
     const el = $('cmp-map');
     return {
-      show: defaultExportShow(labelMode), graphZoom: graph.zoom,
+      show: defaultExportShow(), graphZoom: graph.zoom,
       mapMode, labels: labelMode, follow, xKind, sync: syncMode,
       hidden: [...hidden],
       off: [...off],
@@ -1690,6 +1690,7 @@ export function mountCompareView(root: HTMLElement, session: Session, deps: Comp
     cl.toggle('video-hide-lines', !show.lines);
     cl.toggle('video-frame-track', show.trackFrame);
     cl.toggle('video-frame-graph', show.graphFrame);
+    document.documentElement.style.setProperty('--video-bg-alpha', String(show.bgOpacity / 100));     // 背景の黒の不透明度(案件 95)
     const host = $('cmp-vgraph');
     host.hidden = !show.graph;
     if (show.graph && !vgraph) {

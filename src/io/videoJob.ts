@@ -16,6 +16,7 @@ export interface ExportShow {
   graph: boolean;   // 速度グラフの動画
   trackFrame: boolean;  // 走行ラインの動画の枠線
   graphFrame: boolean;  // グラフの動画の枠線
+  bgOpacity: number;    // 背景(黒)の不透明度(%。0 は透明。案件 95)。両方の動画に使う
 }
 
 export interface ExportViewState {
