@@ -135,24 +135,28 @@ describe('比較画面の「動画出力」(案件 34)', () => {
     const [st, name] = got.mock.calls[0] as [ExportViewState, string];
     expect(name).toBe('u_lap1');
     expect(st).toMatchObject({ mapMode: 'speed', labels: 'speed', follow: 'A', hidden: [], off: [], anchor: null, panOffset: null, autoSync: false });
-    expect(st.show).toEqual({ track: true, label: true, secBox: true, hud: false, lines: true, graph: true, trackFrame: false, graphFrame: false });   // ラベルが「速度・差」なら、左上は初めは外す
+    expect(st.show).toEqual({ track: true, label: true, secBox: true, hud: true, lines: true, graph: true, trackFrame: true, graphFrame: true, bgOpacity: 20 });   // チェックの項目は、初めはすべて入る
     expect(st.graphZoom).toBe(1);
     expect(st.view).toEqual(fake.getView());
   });
 
-  it('「動画に入れるもの」の窓: チェックを外した内容を渡す。取り消すと渡さない。ラベルが「カード名」なら左上は初めから入る', async () => {
+  it('「動画に入れるもの」の窓: チェックを外した内容を渡す。取り消すと渡さない。初めはすべてチェックが入る', async () => {
     const got = vi.fn();
     mount(got);
     click('[data-act="carlabel"][data-label="name"]');
     btn().click();
-    expect(document.querySelectorAll<HTMLElement>('.video-opts h4').length).toBe(2);   // 見出し: 走行ライン・グラフ
-    expect(document.querySelectorAll<HTMLInputElement>('.video-opts input').length).toBe(8);
-    expect(document.querySelector<HTMLInputElement>('.video-opts input[data-key="hud"]')!.checked).toBe(true);
+    expect(document.querySelectorAll<HTMLElement>('.video-opts h4').length).toBe(3);   // 見出し: 走行ライン・グラフ・共通
+    expect(document.querySelectorAll<HTMLInputElement>('.video-opts input').length).toBe(9);
+    const bg = document.querySelector<HTMLInputElement>('.video-opts input[data-key="bgOpacity"]')!;
+    expect(bg.value).toBe('20');                                        // 背景の不透明度は初め 20%
+    bg.value = '45'; bg.dispatchEvent(new Event('input'));
+    expect(document.querySelector('.video-opt-val')!.textContent).toBe('45%');
+    expect([...document.querySelectorAll<HTMLInputElement>('.video-opts input[type="checkbox"]')].every((i) => i.checked)).toBe(true);
     const off = document.querySelector<HTMLInputElement>('.video-opts input[data-key="track"]')!;
     off.checked = false; off.dispatchEvent(new Event('change'));
     dlgBtn('ok').click();
     await flush();
-    expect((got.mock.calls[0] as [ExportViewState])[0].show).toMatchObject({ track: false, hud: true, graph: true });
+    expect((got.mock.calls[0] as [ExportViewState])[0].show).toMatchObject({ track: false, hud: true, graph: true, bgOpacity: 45 });
     btn().click();
     dlgBtn('cancel').click();
     await flush();
@@ -163,7 +167,8 @@ describe('比較画面の「動画出力」(案件 34)', () => {
     const v = mount(() => {});
     const st = v.exportState()!;
     const cl = document.documentElement.classList;
-    const { v2 } = exportCopy({ ...st, show: { track: false, label: false, secBox: false, hud: false, lines: false, graph: true, trackFrame: true, graphFrame: true }, graphZoom: 4 });
+    const { v2 } = exportCopy({ ...st, show: { track: false, label: false, secBox: false, hud: false, lines: false, graph: true, trackFrame: true, graphFrame: true, bgOpacity: 35 }, graphZoom: 4 });
+    expect(document.documentElement.style.getPropertyValue('--video-bg-alpha')).toBe('0.35');
     expect(['video-hide-track', 'video-hide-label', 'video-hide-secbox', 'video-hide-lines'].every((c) => cl.contains(c))).toBe(true);
     const host = document.querySelector<HTMLElement>('#b #cmp-vgraph')!;
     expect(host.hidden).toBe(false);
@@ -172,7 +177,8 @@ describe('比較画面の「動画出力」(案件 34)', () => {
     expect(cl.contains('video-frame-track') && cl.contains('video-frame-graph')).toBe(true);   // 枠線
     expect(v2.exportState()!.graphZoom).toBe(1);                        // 右の列のグラフは変えない
     document.body.innerHTML = '<div id="a"></div><div id="b"></div>';
-    exportCopy({ ...st, show: { track: true, label: true, secBox: true, hud: true, lines: true, graph: false, trackFrame: false, graphFrame: false }, graphZoom: 1 });
+    exportCopy({ ...st, show: { track: true, label: true, secBox: true, hud: true, lines: true, graph: false, trackFrame: false, graphFrame: false, bgOpacity: 0 }, graphZoom: 1 });
+    expect(document.documentElement.style.getPropertyValue('--video-bg-alpha')).toBe('0');
     expect(['video-hide-track', 'video-hide-label', 'video-hide-secbox', 'video-hide-lines', 'video-frame-track', 'video-frame-graph'].some((c) => cl.contains(c))).toBe(false);
     expect(document.querySelector<HTMLElement>('#b #cmp-vgraph')!.hidden).toBe(true);
     expect(document.querySelector('#b #cmp-vgraph svg')).toBeNull();

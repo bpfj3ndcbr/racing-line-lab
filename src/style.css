@@ -1564,9 +1564,12 @@ body.resizing iframe,body.resizing .map{pointer-events:none}
 .modal.video-progress{min-width:320px}
 .video-progress-text{font-variant-numeric:tabular-nums}
 .video-progress-bar{display:block;width:100%;height:10px;margin:4px 0 12px;accent-color:var(--accent)}
-/* 書き出し用の窓(画面に出さない): 地図の上の表示(走行ライン・ラベル・セクターの箱)だけを、背景なしで窓いっぱいに描く。
+/* 書き出し用の窓(画面に出さない): 地図の上の表示(走行ライン・ラベル・セクターの箱)だけを、地図の画像なしで窓いっぱいに描く。
    地図の画像・札・拡大縮小のボタン・出典は出さない(地図の画像を描かないので、出典の表記も要らない) */
-html.video-export,html.video-export body{background:transparent!important;overflow:hidden}
+html.video-export,html.video-export body{overflow:hidden}
+html.video-export{background:transparent!important}
+/* 背景は黒で、不透明度は書き出しの窓で選ぶ(--video-bg-alpha。案件 95)。html を透明にしておくので、body の色が窓全体に 1 回だけ塗られる */
+html.video-export body{background:rgba(0,0,0,var(--video-bg-alpha,0))!important}
 html.video-export body *{visibility:hidden!important}
 html.video-export .cmp-map,html.video-export .cmp-map *{visibility:visible!important}
 html.video-export .cmp-map{position:fixed!important;left:0!important;top:0!important;width:calc(480px / var(--video-zoom,1))!important;height:calc(480px / var(--video-zoom,1))!important;margin:0!important;border:0!important;background:transparent!important;z-index:1}
@@ -1581,13 +1584,14 @@ html.video-export .car .car-tri{width:calc(16px * var(--video-car-scale,1));heig
 .video-opts{gap:6px}
 .video-opts h4{margin:8px 0 2px}.video-opts h4:first-child{margin-top:0}
 .video-opt{display:flex;align-items:center;gap:6px;cursor:pointer}
+.video-opt .slider{flex:1;min-width:0}.video-opt-val{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
 html.video-export.video-hide-track .trk-line,
 html.video-export.video-hide-lines .ln-line,html.video-export.video-hide-lines .map-label,
 html.video-export.video-hide-label .car-lbl,
 html.video-export.video-hide-secbox #cmp-map-secs{display:none!important}
 /* 速度グラフ(書き出しのときだけ): 窓の右半分(動画の 480×480)に、別の動画として描く。窓の左半分は走行線。
    ページの拡大(--video-zoom)を打ち消し、240×240 の画面を 2 倍にして 480×480 にする(文字・目盛りを大きくするため)。
-   線・文字・インジケータは不透明、軸は半透明、背景は透明 */
+   線・文字・インジケータは不透明、軸は半透明、背景は body の色(上の --video-bg-alpha)が透ける */
 .map-vgraph{display:none}
 html.video-export .map-vgraph:not([hidden]){display:flex;position:fixed;z-index:1000;left:calc(480px / var(--video-zoom,1));top:0;width:240px;height:240px;
   transform:scale(calc(2 / var(--video-zoom,1)));transform-origin:left top;pointer-events:none;background:transparent}
