@@ -1,6 +1,6 @@
 import {
   type Assignment, type Circuit, type GeoLine, type Lap, type LapRef, type LineCandidate, type MapView, type Offset, type Slot, type TrackLog, type TrimCut,
-  MAX_SECTORS, SLOTS, applyCuts, clearLog, closeLoop, detectLapRun, emptyAssignment, findCrossings, lineCandidate, matchCircuit, matchLap, nameExists, parseCln, parseSci, parseVbo,
+  MAX_SECTORS, SLOTS, applyCuts, clearLog, closeLoop, detectLapRun, emptyAssignment, findCrossings, lineCandidate, matchCircuit, matchLap, nameExists, parseCln, parseSci, parseLogFile,
   roundLine, sectorPassTimes, shiftLine, toggleAssign,
 } from '../core';
 import type { KeyValueStore } from '../io/storage';
@@ -377,7 +377,7 @@ export class Session {
           try {
             if (!cache.has(f.id)) {
               const text = await read(f.path);
-              cache.set(f.id, text === null ? null : this.trimmed(parseVbo(text, name), f.id));
+              cache.set(f.id, text === null ? null : this.trimmed(parseLogFile(text, name), f.id));
             }
             const log = cache.get(f.id);
             if (!log) { failed.push(name); continue; }
@@ -479,7 +479,7 @@ export class Session {
     const known = this.knownLog(id);
     if (known) return { id, log: known, known: true };
     try {
-      return { id, log: parseVbo(await file.text(), file.name), known: false };
+      return { id, log: parseLogFile(await file.text(), file.name), known: false };
     } catch (e) {
       this.tell(`${file.name}: 読み込めませんでした(${e instanceof Error ? e.message : e})`, true);
       this.emit();

@@ -90,11 +90,11 @@ describe('共有の画面から受け取る(案件 45)', () => {
     expect(session.message).toContain('追加しませんでした');
   });
 
-  it('.vbo が無いときは、セットを聞かずに「読み込めるのは .vbo ファイルだけです」を出す', async () => {
+  it('.vbo が無いときは、セットを聞かずに「読み込めるのは .vbo / .gpx ファイルだけです」を出す', async () => {
     const { session } = boot([file('data.csv', 'a,b')]);
     await flush();
     expect(setButtons()).toHaveLength(0);
-    expect(document.querySelector('.modal')?.textContent).toContain('読み込めるのは .vbo ファイルだけです');
+    expect(document.querySelector('.modal')?.textContent).toContain('読み込めるのは .vbo / .gpx ファイルだけです');
     expect(session.sets.every((w) => w.logs.length === 0)).toBe(true);
   });
 

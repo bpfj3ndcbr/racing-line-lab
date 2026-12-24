@@ -13,6 +13,11 @@ export function hasExt(name: string, ext: string): boolean {
   return name.toLowerCase().endsWith(ext.toLowerCase());
 }
 
+/** 走行ログとして読み込めるファイルか(.vbo / .gpx) */
+export function isLogFile(name: string): boolean {
+  return hasExt(name, '.vbo') || hasExt(name, '.gpx');
+}
+
 /** 種類が違うときの案内(.vbo の「○ 件は .vbo ではないため追加しませんでした。」と言い回しをそろえる) */
 export function wrongExtMessage(name: string, ext: string): string {
   return `「${name}」は ${ext} ではないため読み込みませんでした。`;

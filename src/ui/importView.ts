@@ -5,7 +5,7 @@ import { loadDialog, planLoad } from './loadDialog';
 import { trimDialog } from './trimDialog';
 import { mountCorrectView, type CorrectView } from './correctView';
 import { alertDialog, customDialog } from './dialog';
-import { hasExt } from './fileKind';
+import { isLogFile } from './fileKind';
 import { CIRCUITS_HTML, createCircuits } from './importCircuits';
 import { createGuide } from './importGuide';
 import { OFFSETS_HTML, createOffsets } from './importOffsets';
@@ -61,7 +61,7 @@ ${REFS_HTML}
 ${OFFSETS_HTML}
 ${SETS_HTML}
     </div>
-    <input id="vbo-input" type="file" multiple accept=".vbo" hidden>
+    <input id="vbo-input" type="file" multiple accept=".vbo,.gpx" hidden>
     <input id="reload-input" type="file" hidden>
     <input id="offsets-input" type="file" accept=".json,application/json" hidden>`;
 
@@ -178,16 +178,16 @@ ${SETS_HTML}
 
   /** .vbo だけを選んで、そのセットに追加する(2 つ以上なら、ベストラップを空き枠に順に割り当てる) */
   async function addFiles(files: File[], set: number) {
-    const vbo = files.filter((f) => hasExt(f.name, '.vbo'));
-    const skipped = files.filter((f) => !hasExt(f.name, '.vbo'));
+    const vbo = files.filter((f) => isLogFile(f.name));
+    const skipped = files.filter((f) => !isLogFile(f.name));
     // .vbo 以外は、確認の画面で知らせる(スマホの幅では、上の案内欄が画面の外にあって見えないため。案件 29)
     if (skipped.length) {
       const names = skipped.slice(0, 5).map((f) => `「${f.name}」`).join('、') + (skipped.length > 5 ? ` ほか ${skipped.length - 5} 件` : '');
-      await alertDialog({ title: '読み込めるのは .vbo ファイルだけです', detail: `${names}は追加しませんでした。` });
+      await alertDialog({ title: '読み込めるのは .vbo / .gpx ファイルだけです', detail: `${names}は追加しませんでした。` });
     }
     const before = new Set((session.sets[set]?.logs ?? []).map((l) => l.id));
     if (vbo.length && !(await loadVbo(vbo, set))) return;
-    if (skipped.length) session.say(`${skipped.length} 件は .vbo ではないため追加しませんでした。`, true);
+    if (skipped.length) session.say(`${skipped.length} 件は .vbo / .gpx ではないため追加しませんでした。`, true);
     const added = (session.sets[set]?.logs ?? []).filter((l) => !before.has(l.id)).map((l) => l.id);
     if (added.length) await checkLoaded(set, added, before.size === 0, undefined, true);
   }
@@ -220,8 +220,8 @@ ${SETS_HTML}
   // ---------- 共有の画面から受け取る(案件 45) ----------
   async function addShared(files: File[]) {
     // .vbo が 1 つも無ければ、セットは聞かずに、いつもの「読み込めるのは .vbo ファイルだけです」を出す
-    if (!files.some((f) => hasExt(f.name, '.vbo'))) { await addFiles(files, session.activeIndex); return; }
-    const set = await chooseShareSet(files.filter((f) => hasExt(f.name, '.vbo')).length);
+    if (!files.some((f) => isLogFile(f.name))) { await addFiles(files, session.activeIndex); return; }
+    const set = await chooseShareSet(files.filter((f) => isLogFile(f.name)).length);
     if (set === null) { session.say('共有された走行ログは追加しませんでした。', true); return; }
     showSet(set);
     await addFiles(files, set);

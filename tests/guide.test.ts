@@ -74,13 +74,13 @@ describe('.vbo の追加', () => {
     addFiles(0, [file('a.vbo', vbo), file('memo.txt', 'x')]);
     await flush();
     const modal = document.querySelector<HTMLElement>('.modal')!;
-    expect(modal.textContent).toContain('読み込めるのは .vbo ファイルだけです');
+    expect(modal.textContent).toContain('読み込めるのは .vbo / .gpx ファイルだけです');
     expect(modal.textContent).toContain('「memo.txt」は追加しませんでした。');
     expect(session.sets[0].logs).toHaveLength(0);                  // 閉じるまでは読み込まない
     modal.querySelector<HTMLButtonElement>('[data-dialog="ok"]')!.click();
     await flush(); await flush();
     expect(session.sets[0].logs).toHaveLength(1);
-    expect($('.toast').textContent).toContain('1 件は .vbo ではないため追加しませんでした');       // 画面の下の通知(案件 53)
+    expect($('.toast').textContent).toContain('1 件は .vbo / .gpx ではないため追加しませんでした');       // 画面の下の通知(案件 53)
     expect($<HTMLElement>('.toast').hidden).toBe(false);
   });
 

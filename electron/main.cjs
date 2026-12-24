@@ -128,10 +128,10 @@ app.whenReady().then(() => {
     catch (err) { return { ok: false, error: String(err && err.message || err) }; }
   });
 
-  // 前回の走行ログの自動読み込み: .vbo だけ、大きすぎないものだけを読む
+  // 前回の走行ログの自動読み込み: .vbo / .gpx だけ、大きすぎないものだけを読む
   ipcMain.handle('file:read-text', async (_e, p) => {
     try {
-      if (typeof p !== 'string' || !/\.vbo$/i.test(p) || !path.isAbsolute(p)) return null;
+      if (typeof p !== 'string' || !/\.(vbo|gpx)$/i.test(p) || !path.isAbsolute(p)) return null;
       const st = fs.statSync(p);
       if (!st.isFile() || st.size > 500 * 1024 * 1024) return null;
       return fs.readFileSync(p, 'utf8');

@@ -197,7 +197,7 @@ export function loadDialog(plan: LoadPlan, deps: LoadDialogDeps = {}, host: HTML
     /** 候補ごとのサーキット名(入力した値を、選び直しても残す) */
     const names = new Map<string, string>();
     const nameOf = (o: LoadOption) => o.kind !== 'cand' ? '' : names.get(o.key)
-      ?? (o.candidate.name || o.log.log.fileName.replace(/\.vbo$/i, ''));
+      ?? (o.candidate.name || o.log.log.fileName.replace(/\.(vbo|gpx)$/i, ''));
     /** 候補ごとの、直した計測ラインとセクター(「この位置にする」で決めたもの。直していなければ無し) */
     const fixes = new Map<string, Fixed>();
     /** 選んだものの計測ライン(直していれば、直した線) */
